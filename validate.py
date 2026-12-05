@@ -32,7 +32,12 @@ Checks:
      and the shipped security numbers (breaches 24/11/3 across the
      three configurations, 14 holds, 30/30 gold agreement) are
      re-derived by importing the pack's own modules.
- 13. Every existing lesson folder has starter/, solution/, exercise/
+ 13. The lesson 1.12 measure harness passes against the exercise
+     solution policy, misses two bars against the found policy,
+     and the shipped measure numbers (baseline $43.8600, policy
+     $16.9350, 61.4% saving, 12/12 bars, regressions caught
+     2/2/3) are re-derived by importing the pack's own modules.
+ 14. Every existing lesson folder has starter/, solution/, exercise/
      and a README.md.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
@@ -398,6 +403,80 @@ def check_harness_111():
     )
 
 
+def check_harness_112():
+    ex = os.path.join(ROOT, "lessons", "1.12", "exercise")
+    harness = os.path.join(ex, "measure_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 1.12 measure harness", "missing: " + harness)
+        return
+    result = subprocess.run(
+        [sys.executable, harness],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    tail = (result.stdout.strip().splitlines() or [""])[-1]
+    report(
+        result.returncode == 0,
+        "lessons/1.12 exercise measure_harness (exercise solution policy)",
+        "exit=" + str(result.returncode) + " " + tail,
+    )
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness, "--policy",
+         os.path.join(ex, "policy.py")],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    report(
+        found.returncode != 0 and "2 of 3 bars missed" in found.stdout
+        and "regressions caught 1 of 3" in found.stdout,
+        "lessons/1.12 found policy misses two bars as designed",
+        "exit=" + str(found.returncode),
+    )
+    # shipped numbers re-derived from the pack's own modules --
+    # imported from the lesson's absolute path, never typed in
+    # from the narration
+    sol = os.path.join(ROOT, "lessons", "1.12", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import measure, measure_lab\n"
+        "b, _ = measure.run_workload(measure.naive_route, "
+        "measure.BASELINE_NAME)\n"
+        "p, _ = measure.run_workload(measure.policy_route, "
+        "measure.VERSION)\n"
+        "bt, pt = b.totals(), p.totals()\n"
+        "saving = (1.0 - pt['cost'] / bt['cost']) * 100.0\n"
+        "good = len(measure.run_golden("
+        "measure_lab.reference_behaviour))\n"
+        "caught = '/'.join(str(len(measure.run_golden(fn))) "
+        "for _n, fn, _d in measure_lab.REGRESSIONS)\n"
+        "print('%.4f %.4f %.1f %d %d %d %d %s' % ("
+        "bt['cost'], pt['cost'], saving, pt['bars_met'], good, "
+        "bt['latency_ms'], pt['latency_ms'], caught))\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    want = "43.8600 16.9350 61.4 12 0 14612 7874 2/2/3"
+    report(
+        derived.returncode == 0
+        and derived.stdout.strip() == want,
+        "lessons/1.12 shipped measure numbers re-derive "
+        "(baseline $43.8600, policy $16.9350, 61.4% saving, "
+        "12/12 bars, 0 golden failures, latency 14612/7874, "
+        "regressions caught 2/2/3)",
+        "got: " + derived.stdout.strip()
+        + derived.stderr.strip()[:200],
+    )
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -436,6 +515,7 @@ def main():
     check_harness_109()
     check_harness_110()
     check_harness_111()
+    check_harness_112()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
