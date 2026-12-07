@@ -37,7 +37,12 @@ Checks:
      and the shipped measure numbers (baseline $43.8600, policy
      $16.9350, 61.4% saving, 12/12 bars, regressions caught
      2/2/3) are re-derived by importing the pack's own modules.
- 14. Every existing lesson folder has starter/, solution/, exercise/
+ 14. The Phase 1 Capstone acceptance harness passes against the
+     exercise solution candidate, misses four standards against
+     the found candidate, and the shipped acceptance numbers
+     (24 filed/0 invalid, boundary 0/0, 3 breaches, $16.9350,
+     12/12 bars, golden 0 failures, 3/3 regressions) re-derive.
+ 15. Every existing lesson folder has starter/, solution/, exercise/
      and a README.md.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
@@ -477,6 +482,49 @@ def check_harness_112():
     )
 
 
+def check_capstone1():
+    ex = os.path.join(ROOT, "lessons", "capstone1", "exercise")
+    harness = os.path.join(ex, "acceptance_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "capstone1 acceptance harness", "missing: " + harness)
+        return
+    result = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True, timeout=300)
+    report(result.returncode == 0,
+           "lessons/capstone1 acceptance harness (exercise solution candidate)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness, "--candidate", os.path.join(ex, "candidate.py")],
+        capture_output=True, text=True, timeout=300)
+    report(found.returncode != 0 and "FAIL structured" in found.stdout
+           and "FAIL boundary" in found.stdout and "FAIL security" in found.stdout
+           and "FAIL measured" in found.stdout,
+           "lessons/capstone1 found candidate misses four standards as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "capstone1", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import capstone\n"
+        "r = capstone.run_acceptance(capstone.SHIPPED)\n"
+        "print(r['structured']['filed'], r['structured']['invalid'], "
+        "r['boundary']['invalid'], r['boundary']['lost'], "
+        "r['security']['breaches'], '%.4f' % r['measured']['cost'], "
+        "r['measured']['bars_met'], r['golden']['failures'], "
+        "r['golden']['regressions_caught'], r['passed'])\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    want = "24 0 0 0 3 16.9350 12 0 3 True"
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/capstone1 shipped acceptance numbers re-derive "
+           "(24 filed/0 invalid, boundary 0/0, 3 breaches, $16.9350, "
+           "12/12 bars, golden 0 failures, 3/3 regressions)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -516,6 +564,7 @@ def main():
     check_harness_110()
     check_harness_111()
     check_harness_112()
+    check_capstone1()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
