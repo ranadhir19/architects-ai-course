@@ -62,8 +62,16 @@ Assistant and the Knowledge Service as tools of its own.
 - **Phase 1 Capstone — The Inbox Assistant, Finished** — the thread
   application completed to a stated, checkable standard.
 
-Lessons for Phases 2 and 3 are added to this repository as the course
-reaches them.
+## Phase 2 lessons
+
+- **2.01 Embeddings** — vectors as meaning-coordinates: a TF-IDF
+  embedder built by hand over the Knowledge Service corpus, cosine
+  similarity, nearest-neighbour questions — and the measured cases
+  where similarity misleads (word order at cosine 1.0000, negation
+  at 0.6767).
+
+Lessons for the rest of Phase 2 and for Phase 3 are added to this
+repository as the course reaches them.
 
 ## How a lesson folder is organised
 

@@ -42,7 +42,12 @@ Checks:
      the found candidate, and the shipped acceptance numbers
      (24 filed/0 invalid, boundary 0/0, 3 breaches, $16.9350,
      12/12 bars, golden 0 failures, 3/3 regressions) re-derive.
- 15. Every existing lesson folder has starter/, solution/, exercise/
+ 15. The lesson 2.01 embed harness passes against the exercise
+     solution candidate, misses two bars against the found
+     candidate, and the shipped embedding numbers (139 terms,
+     probes 5/5, word-order 1.0000, negation 0.6767) are
+     re-derived by importing the pack's own modules.
+ 16. Every existing lesson folder has starter/, solution/, exercise/
      and a README.md.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
@@ -525,6 +530,56 @@ def check_capstone1():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_harness_201():
+    ex = os.path.join(ROOT, "lessons", "2.01", "exercise")
+    harness = os.path.join(ex, "embed_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.01 embed harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run(
+        [sys.executable, harness, "--candidate", sol_cand],
+        capture_output=True, text=True, timeout=300)
+    report(result.returncode == 0,
+           "lessons/2.01 embed harness (exercise solution candidate)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True,
+        timeout=300)
+    report(found.returncode != 0 and "FAIL word-order" in found.stdout
+           and "FAIL negation" in found.stdout,
+           "lessons/2.01 found candidate misses two bars as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.01", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import corpus, embeddings\n"
+        "e = embeddings.Embedder(corpus.DOCS)\n"
+        "v = embeddings.embed_corpus(e, corpus.DOCS)\n"
+        "hits = sum(1 for _, q, w in corpus.QUERIES "
+        "if embeddings.search(e, v, q, top=1)[0][0] == w)\n"
+        "wo = embeddings.cosine(e.vector('the supervisor reversed "
+        "the refusal'), e.vector('the refusal reversed the "
+        "supervisor'))\n"
+        "ng = embeddings.cosine(e.vector('a refund is available "
+        "after payment'), e.vector('a refund is not available "
+        "after payment'))\n"
+        "print(len(e.vocab), hits, '%.4f' % wo, '%.4f' % ng)\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=300)
+    want = "139 5 1.0000 0.6767"
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/2.01 shipped embedding numbers re-derive "
+           "(139 terms, probes 5/5, word-order 1.0000, "
+           "negation 0.6767)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -565,6 +620,7 @@ def main():
     check_harness_111()
     check_harness_112()
     check_capstone1()
+    check_harness_201()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
