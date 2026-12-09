@@ -49,6 +49,14 @@ Checks:
      re-derived by importing the pack's own modules.
  16. Every existing lesson folder has starter/, solution/, exercise/
      and a README.md.
+ 17. The lesson 2.03 index harness passes against the exercise
+     solution candidate, misses the recall bar against the found
+     candidate, and the shipped recall curve (nprobe 1/2/3/4/6:
+     0.5583/0.8083/0.9417/1.0000/1.0000 over the 600-chunk scale
+     corpus; KS probes 5/5 for both indexes) is re-derived by
+     importing the pack's own modules. Latency is NOT re-derived
+     here — it is machine-relative and the exercise harness
+     measures it live, in-run, against brute force.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -638,6 +646,62 @@ def check_harness_202():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_harness_203():
+    ex = os.path.join(ROOT, "lessons", "2.03", "exercise")
+    harness = os.path.join(ex, "index_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.03 index harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run(
+        [sys.executable, harness, "--candidate", sol_cand],
+        capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0,
+           "lessons/2.03 index harness (exercise solution candidate)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True,
+        timeout=900)
+    report(found.returncode != 0 and "FAIL recall" in found.stdout,
+           "lessons/2.03 found candidate misses the recall bar "
+           "as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.03", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(
+            ROOT, "lessons", "2.01", "solution")) + ")\n"
+        "import corpus, embeddings, chunks as ch, vector_index as vi\n"
+        "ks_emb = embeddings.Embedder([(i, '', x) for i, _d, x in ch.KS_CHUNKS])\n"
+        "ks_items = [(i, '', x) for i, _d, x in ch.KS_CHUNKS]\n"
+        "kb = vi.BruteForceIndex(ks_emb, ks_items)\n"
+        "ki = vi.IVFIndex(ks_emb, ks_items, n_clusters=4, nprobe=2)\n"
+        "by = {i: d for i, d, _x in ch.KS_CHUNKS}\n"
+        "hb = sum(1 for _q, q, w in corpus.QUERIES if by[kb.search(q, top=1)[0][0]] == w)\n"
+        "hi = sum(1 for _q, q, w in corpus.QUERIES if by[ki.search(q, top=1)[0][0]] == w)\n"
+        "sc_emb = embeddings.Embedder([(i, '', x) for i, _t, x in ch.SCALE_CHUNKS])\n"
+        "sc_items = [(i, '', x) for i, _t, x in ch.SCALE_CHUNKS]\n"
+        "brute = vi.BruteForceIndex(sc_emb, sc_items)\n"
+        "curve = []\n"
+        "for np_ in (1, 2, 3, 4, 6):\n"
+        "    ivf = vi.IVFIndex(sc_emb, sc_items, n_clusters=24, nprobe=np_)\n"
+        "    curve.append('%.4f' % vi.recall_at_k(brute, ivf, ch.QUERIES, k=10))\n"
+        "print(len(ch.KS_CHUNKS), hb, hi, ' '.join(curve))\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=900)
+    want = "16 5 5 0.5583 0.8083 0.9417 1.0000 1.0000"
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/2.03 shipped recall curve re-derives "
+           "(KS 16 chunks, probes 5/5 both indexes; recall@10 "
+           "0.5583/0.8083/0.9417/1.0000/1.0000 for nprobe 1/2/3/4/6)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -680,6 +744,7 @@ def main():
     check_capstone1()
     check_harness_201()
     check_harness_202()
+    check_harness_203()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

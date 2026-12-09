@@ -76,6 +76,13 @@ Assistant and the Knowledge Service as tools of its own.
   adversarial document pack whose six named failures must all
   be detected — none silent.
 
+- **2.03 Vector Search & Indexing** — exact vs approximate
+  search, measured: brute force as ground truth, an IVF index
+  whose recall@10 climbs 0.5583 → 0.8083 → 0.9417 → 1.0000 as
+  nprobe rises 1 → 2 → 3 → 4 over a 600-chunk scale corpus,
+  and the shipped configuration that holds 0.9417 at about a
+  tenth of brute force's median latency.
+
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
 
