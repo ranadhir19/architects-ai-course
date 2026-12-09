@@ -580,6 +580,64 @@ def check_harness_201():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_harness_202():
+    ex = os.path.join(ROOT, "lessons", "2.02", "exercise")
+    harness = os.path.join(ex, "ingest_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.02 ingest harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run(
+        [sys.executable, harness, "--candidate", sol_cand],
+        capture_output=True, text=True, timeout=300)
+    report(result.returncode == 0,
+           "lessons/2.02 ingest harness (exercise solution candidate)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True,
+        timeout=300)
+    report(found.returncode != 0 and "FAIL detection" in found.stdout
+           and "FAIL provenance" in found.stdout,
+           "lessons/2.02 found candidate misses detection and "
+           "provenance bars as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.02", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(
+            ROOT, "lessons", "2.01", "solution")) + ")\n"
+        "import documents, ingest, corpus, embeddings\n"
+        "clean = [d[:4] for d in documents.DOCS]\n"
+        "adv = [d[:4] for d in documents.ADV_DOCS]\n"
+        "counts = []\n"
+        "for s in ingest.STRATEGIES:\n"
+        "    ch, _r = ingest.ingest(clean, s)\n"
+        "    tr = [(c.chunk_id, '', c.text) for c in ch]\n"
+        "    e = embeddings.Embedder(tr)\n"
+        "    v = embeddings.embed_corpus(e, tr)\n"
+        "    by = {c.chunk_id: c.doc_id for c in ch}\n"
+        "    hits = sum(1 for _q, q, w in corpus.QUERIES "
+        "if by[embeddings.search(e, v, q, top=1)[0][0]] == w)\n"
+        "    counts.append('%d/%d' % (len(ch), hits))\n"
+        "ch, reps = ingest.ingest(clean + adv, 'structural')\n"
+        "det = sum(1 for r, a in zip(reps[len(clean):], "
+        "documents.ADV_DOCS) if a[4] in r.issues)\n"
+        "print(' '.join(counts), det)\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=300)
+    want = "16/5 16/5 33/4 6"
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/2.02 shipped ingestion numbers re-derive "
+           "(fixed 16 chunks 5/5, sentence 16 5/5, structural 33 4/5, "
+           "adversarial 6/6 detected)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -621,6 +679,7 @@ def main():
     check_harness_112()
     check_capstone1()
     check_harness_201()
+    check_harness_202()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

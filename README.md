@@ -69,6 +69,12 @@ Assistant and the Knowledge Service as tools of its own.
   similarity, nearest-neighbour questions — and the measured cases
   where similarity misleads (word order at cosine 1.0000, negation
   at 0.6767).
+- **2.02 Chunking & Document Ingestion** — the ingestion pipeline:
+  mixed formats in, provenance-carrying chunks out, three
+  switchable chunking strategies measured against each other
+  (16/16/33 chunks; retrieval top-1 5/5, 5/5, 4/5), and an
+  adversarial document pack whose six named failures must all
+  be detected — none silent.
 
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
