@@ -90,6 +90,14 @@ Assistant and the Knowledge Service as tools of its own.
   work (0.7778) — with its wins and its losses itemised,
   including the query its own phrase bonus loses.
 
+- **2.05 RAG, End to End** — the Knowledge Service assembled:
+  ingestion to answer, with citations. Hybrid retrieval feeds
+  an extractive grounded answerer; every sentence carries a
+  verified citation, and the service abstains when the top
+  retrieved evidence scores below the measured threshold
+  0.40 (answerable 8/8 grounded, citations 16/16 verified,
+  unanswerable abstained 3/3).
+
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
 

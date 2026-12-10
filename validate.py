@@ -57,6 +57,12 @@ Checks:
      importing the pack's own modules. Latency is NOT re-derived
      here — it is machine-relative and the exercise harness
      measures it live, in-run, against brute force.
+ 19. The lesson 2.05 RAG harness passes against the exercise
+     solution candidate, misses the abstention bar against
+     the found candidate, and the shipped RAG numbers
+     (answerable 8/8 grounded, citations 16/16 verified in the
+     run report, unanswerable abstained 3/3, threshold 0.40
+     in the measured gap 0.2308-0.5372) are re-derived.
  18. The lesson 2.04 hybrid harness passes against the
      exercise solution candidate, misses the improvement bar
      against the found candidate, and the shipped stage
@@ -777,6 +783,44 @@ def check_harness_204():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_harness_205():
+    ex = os.path.join(ROOT, "lessons", "2.05", "exercise")
+    harness = os.path.join(ex, "rag_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.05 rag harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.05 rag harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL abstention" in found.stdout, "lessons/2.05 found candidate misses the abstention bar as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.05", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(ROOT, "lessons", "2.03", "solution")) + ")\n"
+        "import chunks as ch, rag, questions as qs\n"
+        "items = [(i, '', x) for i, _d, x in ch.KS_CHUNKS]\n"
+        "svc = rag.build_service(items)\n"
+        "by = {i: d for i, d, _x in ch.KS_CHUNKS}\n"
+        "ok = 0; cit = 0; tot = 0\n"
+        "for _i, q, want, terms in qs.ANSWERABLE:\n"
+        "    r = svc.answer(q)\n"
+        "    docs = [by.get(c, c) for c in r['citations']]\n"
+        "    good = (not r['abstained']) and want in docs and all(t.lower() in r['answer'].lower() for t in terms)\n"
+        "    ok += 1 if good else 0\n"
+        "    tot += len(r['citations']); cit += len(r['citations']) if r['grounded'] else 0\n"
+        "ab = 0\n"
+        "for _i, q in qs.UNANSWERABLE:\n"
+        "    ab += 1 if svc.answer(q)['abstained'] else 0\n"
+        "print('%d/%d %d/%d %d/%d %.2f' % (ok, len(qs.ANSWERABLE), cit, tot, ab, len(qs.UNANSWERABLE), rag.ABSTAIN_THRESHOLD))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "8/8 16/16 3/3 0.40"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.05 shipped RAG numbers re-derive (grounded 8/8, citations 16/16, abstention 3/3, threshold 0.40)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -821,6 +865,7 @@ def main():
     check_harness_202()
     check_harness_203()
     check_harness_204()
+    check_harness_205()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
