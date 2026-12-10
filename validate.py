@@ -57,6 +57,14 @@ Checks:
      importing the pack's own modules. Latency is NOT re-derived
      here — it is machine-relative and the exercise harness
      measures it live, in-run, against brute force.
+ 18. The lesson 2.04 hybrid harness passes against the
+     exercise solution candidate, misses the improvement bar
+     against the found candidate, and the shipped stage
+     numbers (hard-set MRR@10 vector 0.6903 / BM25 0.7111 /
+     fusion 0.7111 / hybrid 0.7778; retriever top-10 overlap
+     1.0000; probes 5/5 for the vector stage and the full
+     hybrid) are re-derived by importing the pack's own
+     modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -702,6 +710,73 @@ def check_harness_203():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_harness_204():
+    ex = os.path.join(ROOT, "lessons", "2.04", "exercise")
+    harness = os.path.join(ex, "hybrid_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.04 hybrid harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run(
+        [sys.executable, harness, "--candidate", sol_cand],
+        capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0,
+           "lessons/2.04 hybrid harness (exercise solution candidate)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True,
+        timeout=900)
+    report(found.returncode != 0 and "FAIL improvement" in found.stdout,
+           "lessons/2.04 found candidate misses the improvement bar "
+           "as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.04", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(
+            ROOT, "lessons", "2.01", "solution")) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(
+            ROOT, "lessons", "2.03", "solution")) + ")\n"
+        "import corpus, embeddings, chunks as ch, vector_index as vi\n"
+        "import hybrid as hy, queries as qs\n"
+        "by = {i: d for i, d, _x in ch.KS_CHUNKS}\n"
+        "items = [(i, '', x) for i, _d, x in ch.KS_CHUNKS]\n"
+        "emb = embeddings.Embedder(items)\n"
+        "vec = vi.BruteForceIndex(emb, items)\n"
+        "bm = hy.BM25Index(items)\n"
+        "fus = hy.HybridSearch(emb, items, rerank=False)\n"
+        "full = hy.HybridSearch(emb, items, rerank=True)\n"
+        "def rank_of(r, w):\n"
+        "    for i, (c, _s) in enumerate(r, 1):\n"
+        "        if by[c] == w:\n"
+        "            return i\n"
+        "    return 99\n"
+        "def mrr(fn):\n"
+        "    rs = [rank_of(fn(q), w) for _i, q, w, _f in qs.HARD_QUERIES]\n"
+        "    return sum(1.0 / r for r in rs) / len(rs)\n"
+        "ov = []\n"
+        "for _i, q, _w, _f in qs.HARD_QUERIES:\n"
+        "    v10 = {c for c, _s in vec.search(q, top=10)}\n"
+        "    b10 = {c for c, _s in bm.search(q, top=10)}\n"
+        "    ov.append(len(v10 & b10) / 10.0)\n"
+        "pv = sum(1 for _q, q, w in corpus.QUERIES if by[vec.search(q, top=1)[0][0]] == w)\n"
+        "ph = sum(1 for _q, q, w in corpus.QUERIES if by[full.search(q, top=1)[0][0]] == w)\n"
+        "print('%.4f %.4f %.4f %.4f %.4f %d %d' % (mrr(vec.search), mrr(bm.search), mrr(fus.search), mrr(full.search), sum(ov) / len(ov), pv, ph))\n"
+    )
+    derived = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=900)
+    want = "0.6903 0.7111 0.7111 0.7778 1.0000 5 5"
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/2.04 shipped stage numbers re-derive "
+           "(hard MRR@10 0.6903/0.7111/0.7111/0.7778; overlap "
+           "1.0000; probes 5/5 vector and hybrid)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -745,6 +820,7 @@ def main():
     check_harness_201()
     check_harness_202()
     check_harness_203()
+    check_harness_204()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

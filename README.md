@@ -82,6 +82,13 @@ Assistant and the Knowledge Service as tools of its own.
   nprobe rises 1 → 2 → 3 → 4 over a 600-chunk scale corpus,
   and the shipped configuration that holds 0.9417 at about a
   tenth of brute force's median latency.
+- **2.04 Hybrid Search & Reranking** — keyword and vector
+  stages fused and reranked, measured per stage on a
+  twelve-query hard set: the two lexical retrievers agree on
+  every top-10 set, so fusion barely moves MRR@10 (0.6903 →
+  0.7111) and the reranker's different evidence does the
+  work (0.7778) — with its wins and its losses itemised,
+  including the query its own phrase bonus loses.
 
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
