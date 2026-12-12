@@ -79,6 +79,14 @@ Checks:
      judge agreement 0.8500, false passes b04/m02/v04,
      slices 5/5 4/4 3/4 2/3 3/4, citations 28/28) are
      re-derived by importing the pack's own modules.
+ 21. The lesson 2.07 leak harness passes against the
+     exercise solution candidate, misses the leak bars
+     against the found (rank-then-filter) candidate, and
+     the shipped permission numbers (solution: cross-tenant
+     leaks 0, cross-role leaks 0, authorised recall@3 8/8,
+     abstention 8/8; found: leaks 23 cross-tenant and 13
+     cross-role, recall@3 8/8, abstention 2/8) are
+     re-derived by importing the pack's own modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -865,6 +873,37 @@ def check_harness_206():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.06 shipped eval numbers re-derive (behaviour 17/20, abstention 6/9 vs regressed 3/9, judge 0.8500 FP b04/m02/v04, citations 28/28, slices 5/5 4/4 3/4 2/3 3/4, naive 1.0000 both)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_207():
+    ex = os.path.join(ROOT, "lessons", "2.07", "exercise")
+    harness = os.path.join(ex, "leak_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.07 leak harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.07 leak harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL cross-tenant" in found.stdout and "FAIL cross-role" in found.stdout and "FAIL abstention" in found.stdout and "PASS recall" in found.stdout, "lessons/2.07 found candidate misses the leak bars as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.07", "solution")
+    exd = os.path.join(ROOT, "lessons", "2.07", "exercise")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import importlib.util\n"
+        "import run_service as rs\n"
+        "rep = rs.measure(rs.svc_mod.build_service())\n"
+        "print('%d %d %d/%d %d/%d' % (rep['cross_tenant_leaks'], rep['cross_role_leaks'], rep['authorised_hit'], rep['authorised_total'], rep['abstained'], rep['abstain_total']))\n"
+        "spec = importlib.util.spec_from_file_location('found', " + repr(os.path.join(exd, "candidate.py")) + ")\n"
+        "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)\n"
+        "rep2 = rs.measure(mod.build_service())\n"
+        "print('%d %d %d/%d %d/%d' % (rep2['cross_tenant_leaks'], rep2['cross_role_leaks'], rep2['authorised_hit'], rep2['authorised_total'], rep2['abstained'], rep2['abstain_total']))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "0 0 8/8 8/8\n23 13 8/8 2/8"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.07 shipped permission numbers re-derive (solution leaks 0/0, recall@3 8/8, abstention 8/8; found leaks 23/13, recall@3 8/8, abstention 2/8)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -911,6 +950,7 @@ def main():
     check_harness_204()
     check_harness_205()
     check_harness_206()
+    check_harness_207()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

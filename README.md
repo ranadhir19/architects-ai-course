@@ -112,6 +112,19 @@ Assistant and the Knowledge Service as tools of its own.
   (0.40 → 0.05) leaves the naive metric untouched at
   1.0000 while behaviour falls to 14/20.
 
+- **2.07 Metadata, Permissions & Multi-Tenancy** —
+  retrieval that respects who is asking: the corpus goes
+  multi-tenant (sixteen chunks, two tenants, member and
+  manager permission levels, mirrored topics with
+  different facts per tenant) and the same unchanged
+  hybrid retrieval core runs two ways. Rank-then-filter
+  leaks: 23 cross-tenant and 13 cross-role chunk
+  occurrences across sixteen probes, abstention 2/8 —
+  while authorised recall@3 stays 8/8. Filter-then-rank
+  leaks nothing: zero cross-tenant, zero cross-role,
+  recall@3 8/8, abstention 8/8. The exercise is the leak
+  test pack: pass means zero leaks on both bars.
+
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
 
