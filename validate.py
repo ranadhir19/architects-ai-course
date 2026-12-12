@@ -71,6 +71,14 @@ Checks:
      1.0000; probes 5/5 for the vector stage and the full
      hybrid) are re-derived by importing the pack's own
      modules.
+ 20. The lesson 2.06 eval harness passes against the
+     exercise solution candidate, misses three bars against
+     the found (regressed-threshold) candidate while the
+     naive metric passes it, and the shipped eval numbers
+     (behaviour 17/20, abstention 6/9 vs regressed 3/9,
+     judge agreement 0.8500, false passes b04/m02/v04,
+     slices 5/5 4/4 3/4 2/3 3/4, citations 28/28) are
+     re-derived by importing the pack's own modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -821,6 +829,42 @@ def check_harness_205():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.05 shipped RAG numbers re-derive (grounded 8/8, citations 16/16, abstention 3/3, threshold 0.40)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_206():
+    ex = os.path.join(ROOT, "lessons", "2.06", "exercise")
+    harness = os.path.join(ex, "eval_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.06 eval harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.06 eval harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL abstention" in found.stdout and "FAIL negative" in found.stdout and "FAIL behaviour" in found.stdout and "naive metric" in found.stdout and "PASS" in found.stdout.splitlines()[0], "lessons/2.06 found candidate misses three bars while the naive metric passes, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.06", "solution")
+    exd = os.path.join(ROOT, "lessons", "2.06", "exercise")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "sys.path.insert(0, " + repr(os.path.join(ROOT, "lessons", "2.03", "solution")) + ")\n"
+        "import importlib.util\n"
+        "import evaluator as ev, evalset as es\n"
+        "rep = ev.evaluate(ev.build_shipped_service())\n"
+        "beh = sum(o for o, _t in rep['slices'].values())\n"
+        "sl = ' '.join('%d/%d' % rep['slices'][c] for c in es.CLASSES)\n"
+        "an = rep['answers']; jd = rep['judge']; rt = rep['retrieval']\n"
+        "print('%d/%d %.4f %.4f %s %d/%d %s %.4f %.4f' % (beh, len(es.ITEMS), an['abstention_accuracy'], jd['agreement'], ','.join(jd['false_pass']), an['citation_valid_occurrences'], an['citation_occurrences'], sl, rt['hit_at_1'], rt['mrr_at_10']))\n"
+        "spec = importlib.util.spec_from_file_location('found', " + repr(os.path.join(exd, "candidate.py")) + ")\n"
+        "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)\n"
+        "import chunks as _ch\n"
+        "rep2 = ev.evaluate(mod.build_service(list(_ch.KS_CHUNKS)))\n"
+        "print('%d %.4f %.4f' % (sum(o for o, _t in rep2['slices'].values()), rep2['answers']['abstention_accuracy'], rep2['naive']['answer_accuracy']))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "17/20 0.6667 0.8500 b04,m02,v04 28/28 5/5 4/4 3/4 2/3 3/4 1.0000 1.0000\n14 0.3333 1.0000"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.06 shipped eval numbers re-derive (behaviour 17/20, abstention 6/9 vs regressed 3/9, judge 0.8500 FP b04/m02/v04, citations 28/28, slices 5/5 4/4 3/4 2/3 3/4, naive 1.0000 both)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -866,6 +910,7 @@ def main():
     check_harness_203()
     check_harness_204()
     check_harness_205()
+    check_harness_206()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

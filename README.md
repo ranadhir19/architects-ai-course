@@ -98,6 +98,20 @@ Assistant and the Knowledge Service as tools of its own.
   0.40 (answerable 8/8 grounded, citations 16/16 verified,
   unanswerable abstained 3/3).
 
+- **2.06 Evaluation & Failure Analysis** — the Knowledge
+  Service measured properly: a twenty-item eval set
+  spanning the five scenario classes (positive, negative,
+  boundary, ambiguous, adversarial), retrieval metrics
+  (hit@1 1.0000, MRR@10 1.0000 over the answer-expected
+  items), answer metrics (grounded 1.0000, citations
+  28/28, abstention 6/9), and a deterministic local judge
+  graded against gold (agreement 0.8500 — its false
+  passes are the three grounded-but-wrong-topic answers).
+  Shipped behaviour 17/20, sliced 5/5, 4/4, 3/4, 2/3,
+  3/4; the exercise's planted threshold regression
+  (0.40 → 0.05) leaves the naive metric untouched at
+  1.0000 while behaviour falls to 14/20.
+
 Lessons for the rest of Phase 2 and for Phase 3 are added to this
 repository as the course reaches them.
 
