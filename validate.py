@@ -87,6 +87,22 @@ Checks:
      abstention 8/8; found: leaks 23 cross-tenant and 13
      cross-role, recall@3 8/8, abstention 2/8) are
      re-derived by importing the pack's own modules.
+ 22. The lesson 2.08 API harness passes against the
+     exercise solution candidate, misses four bars
+     (streaming, isolation, latency-ask, latency-search)
+     against the found candidate while passing
+     versioning, and the shipped API numbers (versions
+     v1/v1/v2, v2 additive provenance, stream chunks 3
+     shipped vs 1 found, isolation 3/3 + 3/3 shipped vs
+     3/3 + 0/3 found, search top a-m1 shipped vs none
+     found) are re-derived by importing the pack's own
+     modules. Latency is NOT re-derived here — it is
+     machine-relative and the exercise harness measures
+     it live, in-run, against the budgets in load_test.py.
+     NOTE: this check needs fastapi/httpx importable
+     (pip install --user fastapi uvicorn httpx; on hosts
+     where the user site is disabled, run validate with
+     PYTHONPATH pointing at the user site-packages).
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -904,6 +920,35 @@ def check_harness_207():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.07 shipped permission numbers re-derive (solution leaks 0/0, recall@3 8/8, abstention 8/8; found leaks 23/13, recall@3 8/8, abstention 2/8)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_208():
+    ex = os.path.join(ROOT, "lessons", "2.08", "exercise")
+    harness = os.path.join(ex, "api_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.08 api harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.08 api harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL streaming" in found.stdout and "FAIL isolation" in found.stdout and "FAIL latency-ask" in found.stdout and "FAIL latency-search" in found.stdout and "PASS versioning" in found.stdout, "lessons/2.08 found candidate misses four bars while passing versioning, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.08", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "from fastapi.testclient import TestClient\n"
+        "import run_api as ra\n"
+        "import app as app_mod\n"
+        "rep = ra.measure(TestClient(app_mod.create_app()))\n"
+        "print('%s %s %s %s %d %d/%d %d/%d %s' % (rep['health_version'], rep['v1_version'], rep['v2_version'], rep['v2_additive'], rep['stream_chunks'], rep['iso_a'], rep['rounds'], rep['iso_b'], rep['rounds'], rep['search_top']))\n"
+        "rep2 = ra.measure(TestClient(ra.load_found_app()))\n"
+        "print('%s %s %s %s %d %d/%d %d/%d %s' % (rep2['health_version'], rep2['v1_version'], rep2['v2_version'], rep2['v2_additive'], rep2['stream_chunks'], rep2['iso_a'], rep2['rounds'], rep2['iso_b'], rep2['rounds'], rep2['search_top']))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "v1 v1 v2 True 3 3/3 3/3 a-m1\nv1 v1 v2 True 1 3/3 0/3 None"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.08 shipped API numbers re-derive (versions v1/v1/v2, v2 additive, stream chunks 3 vs 1, isolation 3/3+3/3 vs 3/3+0/3, search top a-m1 vs None)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -951,6 +996,7 @@ def main():
     check_harness_205()
     check_harness_206()
     check_harness_207()
+    check_harness_208()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
