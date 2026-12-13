@@ -103,6 +103,18 @@ Checks:
      (pip install --user fastapi uvicorn httpx; on hosts
      where the user site is disabled, run validate with
      PYTHONPATH pointing at the user site-packages).
+ 23. The lesson 2.09 chaos harness passes against the
+     exercise solution candidate, misses four bars
+     (timeout, bad-output, partial, idempotent) against
+     the found candidate while passing happy, and the
+     shipped workflow numbers (happy COMPLETED both;
+     timeout COMPLETED in 3 attempts shipped vs FAILED
+     in 1 found; bad-output COMPLETED as policy shipped
+     vs category None found; partial FAILED_COMPENSATED
+     with 0 orphans shipped vs FAILED with 1 orphan
+     found; duplicate DUPLICATE with 1 index write
+     shipped vs COMPLETED with 2 writes found) are
+     re-derived by importing the pack's own modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -949,6 +961,34 @@ def check_harness_208():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.08 shipped API numbers re-derive (versions v1/v1/v2, v2 additive, stream chunks 3 vs 1, isolation 3/3+3/3 vs 3/3+0/3, search top a-m1 vs None)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_209():
+    ex = os.path.join(ROOT, "lessons", "2.09", "exercise")
+    harness = os.path.join(ex, "chaos_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.09 chaos harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.09 chaos harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL timeout" in found.stdout and "FAIL bad-output" in found.stdout and "FAIL partial" in found.stdout and "FAIL idempotent" in found.stdout and "PASS happy" in found.stdout, "lessons/2.09 found candidate misses four bars while passing happy, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.09", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_workflow as rw\n"
+        "print(rw.fmt(rw.measure(__import__('workflow').Workflow)))\n"
+        "import importlib.util\n"
+        "spec = importlib.util.spec_from_file_location('foundcand', " + repr(os.path.join(ex, "candidate.py")) + ")\n"
+        "fc = importlib.util.module_from_spec(spec); spec.loader.exec_module(fc)\n"
+        "print(rw.fmt(rw.measure(fc.Workflow)))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "COMPLETED COMPLETED 3 COMPLETED 3 policy FAILED_COMPENSATED 0 DUPLICATE 1 1\nCOMPLETED FAILED 1 COMPLETED 1 None FAILED 1 COMPLETED 1 2"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.09 shipped workflow numbers re-derive (chaos pack: retries 3 vs 1, bad output rejected vs indexed as None, compensation 0 orphans vs 1, idempotent 1 write vs 2)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -997,6 +1037,7 @@ def main():
     check_harness_206()
     check_harness_207()
     check_harness_208()
+    check_harness_209()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
