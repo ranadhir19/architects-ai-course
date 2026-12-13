@@ -128,6 +128,20 @@ Checks:
      at tick 3 then COMPLETED shipped vs already
      COMPLETED at tick 3 found) are re-derived by
      importing the pack's own modules.
+ 25. The lesson T13 heal harness passes against the
+     exercise solution candidate, misses four bars
+     (silent-death, truth-wins, bounded-heal, gate-travel)
+     against the found candidate while passing happy,
+     and the shipped healer numbers (trap job
+     redispatched once, completed and VERIFIED_HEALED
+     shipped vs never seen dead found; slow job reported
+     RUNNING at tick 5 shipped vs predicted COMPLETED
+     found; wedged job capped at 3 dispatches and
+     ESCALATED shipped vs never redispatched found;
+     hard-stop job flagged with 0 attempts in both;
+     gate evidence ACCEPTED/STALE-GATE shipped vs
+     ACCEPTED/ACCEPTED found) are re-derived by
+     importing the pack's own modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -1030,6 +1044,34 @@ def check_harness_210():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.10 shipped orchestrator numbers re-derive (resume 1/1 attempts vs LOST, exactly-once 1 entry 1 write, duplicate 1 write vs 2, schedule held to tick 5)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_T13():
+    ex = os.path.join(ROOT, "lessons", "T13", "exercise")
+    harness = os.path.join(ex, "heal_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson T13 heal harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/T13 heal harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL silent-death" in found.stdout and "FAIL truth-wins" in found.stdout and "FAIL bounded-heal" in found.stdout and "FAIL gate-travel" in found.stdout and "PASS happy" in found.stdout, "lessons/T13 found candidate misses four bars while passing happy, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "T13", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_healer as rh\n"
+        "print(rh.fmt(rh.measure(__import__('healer').ControlPlane)))\n"
+        "import importlib.util\n"
+        "spec = importlib.util.spec_from_file_location('foundcandT13', " + repr(os.path.join(ex, "candidate.py")) + ")\n"
+        "fc = importlib.util.module_from_spec(spec); spec.loader.exec_module(fc)\n"
+        "print(rh.fmt(rh.measure(fc.ControlPlane)))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "COMPLETED 2 COMPLETED VERIFIED_HEALED RUNNING COMPLETED 3 ESCALATED 1 0 ACCEPTED/STALE-GATE\nCOMPLETED 1 COMPLETED none COMPLETED COMPLETED 1 none 1 none ACCEPTED/ACCEPTED"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/T13 shipped healer numbers re-derive (trap once + verified vs unseen, slow RUNNING vs predicted, wedged capped 3 + escalated vs 1, tampered STALE-GATE vs ACCEPTED)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1080,6 +1122,7 @@ def main():
     check_harness_208()
     check_harness_209()
     check_harness_210()
+    check_harness_T13()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
