@@ -115,6 +115,19 @@ Checks:
      found; duplicate DUPLICATE with 1 index write
      shipped vs COMPLETED with 2 writes found) are
      re-derived by importing the pack's own modules.
+ 24. The lesson 2.10 resume harness passes against the
+     exercise solution candidate, misses four bars
+     (kill-resume, exactly-once, duplicate, schedule)
+     against the found candidate while passing happy,
+     and the shipped orchestrator numbers (resume
+     COMPLETED with ingest/extract attempts 1/1 shipped
+     vs LOST with 0/0 found; mid-write kill COMPLETED
+     with 1 entry and 1 write shipped vs LOST found;
+     duplicate DUPLICATE with 1 write shipped vs
+     re-executed with 2 writes found; schedule SCHEDULED
+     at tick 3 then COMPLETED shipped vs already
+     COMPLETED at tick 3 found) are re-derived by
+     importing the pack's own modules.
 
 Prints PASS/FAIL per check and exits non-zero on any failure.
 Standard library only.
@@ -989,6 +1002,34 @@ def check_harness_209():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.09 shipped workflow numbers re-derive (chaos pack: retries 3 vs 1, bad output rejected vs indexed as None, compensation 0 orphans vs 1, idempotent 1 write vs 2)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_210():
+    ex = os.path.join(ROOT, "lessons", "2.10", "exercise")
+    harness = os.path.join(ex, "resume_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.10 resume harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.10 resume harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL kill-resume" in found.stdout and "FAIL exactly-once" in found.stdout and "FAIL duplicate" in found.stdout and "FAIL schedule" in found.stdout and "PASS happy" in found.stdout, "lessons/2.10 found candidate misses four bars while passing happy, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.10", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_orchestrator as ro\n"
+        "print(ro.fmt(ro.measure(__import__('orchestrator').Orchestrator)))\n"
+        "import importlib.util\n"
+        "spec = importlib.util.spec_from_file_location('foundcand210', " + repr(os.path.join(ex, "candidate.py")) + ")\n"
+        "fc = importlib.util.module_from_spec(spec); spec.loader.exec_module(fc)\n"
+        "print(ro.fmt(ro.measure(fc.Orchestrator)))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "COMPLETED COMPLETED 1 1 COMPLETED 1 1 DUPLICATE 1 SCHEDULED COMPLETED\nCOMPLETED LOST 0 0 LOST 0 0 SCHEDULED 2 COMPLETED COMPLETED"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.10 shipped orchestrator numbers re-derive (resume 1/1 attempts vs LOST, exactly-once 1 entry 1 write, duplicate 1 write vs 2, schedule held to tick 5)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1038,6 +1079,7 @@ def main():
     check_harness_207()
     check_harness_208()
     check_harness_209()
+    check_harness_210()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
