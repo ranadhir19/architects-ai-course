@@ -1072,6 +1072,31 @@ def check_harness_T13():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/T13 shipped healer numbers re-derive (trap once + verified vs unseen, slow RUNNING vs predicted, wedged capped 3 + escalated vs 1, tampered STALE-GATE vs ACCEPTED)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_211():
+    ex = os.path.join(ROOT, "lessons", "2.11", "exercise")
+    harness = os.path.join(ex, "release_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.11 release harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.11 release harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL eval-gate-blocks" in found.stdout and "FAIL secret-blocked" in found.stdout and "FAIL container-spec" in found.stdout and "PASS good-change" in found.stdout, "lessons/2.11 found candidate misses four bars while passing good-change, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.11", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_pipeline as rp\n"
+        "print(rp.fmt(rp.measure(__import__('pipeline'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "DEPLOYED BLOCKED_EVAL BLOCKED_TEST 1.1.0 1 SPEC_OK\nDEPLOYED DEPLOYED DEPLOYED 1.3.0 3 SPEC_BAD"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.11 shipped pipeline numbers re-derive (good deploys, regression blocked at eval gate, secret blocked at test, blocked changes never deploy)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1123,6 +1148,7 @@ def main():
     check_harness_209()
     check_harness_210()
     check_harness_T13()
+    check_harness_211()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
