@@ -1096,6 +1096,29 @@ def check_harness_211():
     want = "DEPLOYED BLOCKED_EVAL BLOCKED_TEST 1.1.0 1 SPEC_OK\nDEPLOYED DEPLOYED DEPLOYED 1.3.0 3 SPEC_BAD"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.11 shipped pipeline numbers re-derive (good deploys, regression blocked at eval gate, secret blocked at test, blocked changes never deploy)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_212():
+    ex = os.path.join(ROOT, "lessons", "2.12", "exercise")
+    harness = os.path.join(ex, "ops_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.12 ops harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.12 ops harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL trace-complete" in found.stdout and "FAIL slow-stage" in found.stdout and "FAIL cost-leak" in found.stdout and "FAIL cost-attribution" in found.stdout and "PASS requests-served" in found.stdout, "lessons/2.12 found candidate misses four bars while passing requests-served, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.12", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_observability as ro\n"
+        "print(ro.fmt(ro.measure(__import__('observability'))))\n"
+        "print(ro.fmt(ro.measure(ro.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "12 5 32880 302880 rerank generate ATTR_OK\n12 1 0 0 None None ATTR_BAD"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.12 shipped observability numbers re-derive (complete traces, incident cost, slow stage rerank, leak generate, attribution reconciles)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1149,6 +1172,7 @@ def main():
     check_harness_210()
     check_harness_T13()
     check_harness_211()
+    check_harness_212()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
