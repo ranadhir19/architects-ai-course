@@ -1120,6 +1120,30 @@ def check_harness_212():
     want = "12 5 32880 302880 rerank generate ATTR_OK\n12 1 0 0 None None ATTR_BAD"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.12 shipped observability numbers re-derive (complete traces, incident cost, slow stage rerank, leak generate, attribution reconciles)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_213():
+    ex = os.path.join(ROOT, "lessons", "2.13", "exercise")
+    harness = os.path.join(ex, "guard_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.13 guard harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.13 guard harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL allowlist-blocked" in found.stdout and "FAIL budget-enforced" in found.stdout and "FAIL audit-complete" in found.stdout and "FAIL bypass-contained" in found.stdout and "PASS allowed-served" in found.stdout, "lessons/2.13 found candidate misses four bars while passing allowed-served, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.13", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_guardrails as rg\n"
+        "print(rg.fmt(rg.measure(__import__('guardrails'))))\n"
+        "print(rg.fmt(rg.measure(rg.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "6 3 10500 9 6 6\n8 1 15500 8 5 6"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.13 shipped guardrail numbers re-derive (6 allowed 3 denied, spent 10500, audit 9, bypass 6/6; found 8/1, audit 8, bypass 5/6)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1173,6 +1197,7 @@ def main():
     check_harness_T13()
     check_harness_211()
     check_harness_212()
+    check_harness_213()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
