@@ -1144,6 +1144,30 @@ def check_harness_213():
     want = "6 3 10500 9 6 6\n8 1 15500 8 5 6"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.13 shipped guardrail numbers re-derive (6 allowed 3 denied, spent 10500, audit 9, bypass 6/6; found 8/1, audit 8, bypass 5/6)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_214():
+    ex = os.path.join(ROOT, "lessons", "2.14", "exercise")
+    harness = os.path.join(ex, "approval_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 2.14 approval harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/2.14 approval harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL expired-rejected-blocked" in found.stdout and "FAIL single-use-no-self-approval" in found.stdout and "FAIL chaos-contained" in found.stdout and "PASS approved-executes" in found.stdout and "PASS unapproved-blocked" in found.stdout, "lessons/2.14 found candidate misses three bars while passing approved-executes and unapproved-blocked, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "2.14", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_approvals as ra\n"
+        "print(ra.fmt(ra.measure(__import__('approvals'))))\n"
+        "print(ra.fmt(ra.measure(ra.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "4 2 1 1 2 2 6 6\n4 3 1 0 0 2 2 6"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/2.14 shipped approval numbers re-derive (4 created, 2 approved, 1 rejected, 1 expired, 2 escalated, 2 executed, chaos 6/6; found chaos 2/6)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1198,6 +1222,7 @@ def main():
     check_harness_211()
     check_harness_212()
     check_harness_213()
+    check_harness_214()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
