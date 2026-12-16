@@ -623,6 +623,41 @@ def check_capstone1():
            "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
 
 
+def check_capstone2():
+    ex = os.path.join(ROOT, "lessons", "capstone2", "exercise")
+    harness = os.path.join(ex, "review_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "capstone2 review harness", "missing: " + harness)
+        return
+    result = subprocess.run(
+        [sys.executable, harness], capture_output=True, text=True, timeout=300)
+    report(result.returncode == 0,
+           "lessons/capstone2 review harness (reviewed build)",
+           "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+    found = subprocess.run(
+        [sys.executable, harness, "--candidate", os.path.join(ex, "candidate.py")],
+        capture_output=True, text=True, timeout=300)
+    report(found.returncode != 0 and "FAIL retrieval" in found.stdout
+           and "FAIL leaks" in found.stdout and "FAIL evalsuite" in found.stdout
+           and "FAIL releasegate" in found.stdout
+           and "FAIL traces" in found.stdout and "FAIL approval" in found.stdout,
+           "lessons/capstone2 found candidate misses all six rubric areas as designed",
+           "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "capstone2", "solution")
+    derived = subprocess.run(
+        [sys.executable, os.path.join(sol, "run_review.py")],
+        capture_output=True, text=True, timeout=300)
+    want = ("top1 6/6 accuracy 1.0000 regression_caught True leaks 0 "
+            "release_allowed True spans 5/5 purge [False, False, False, True]")
+    report(derived.returncode == 0 and derived.stdout.strip() == want,
+           "lessons/capstone2 shipped review numbers re-derive "
+           "(top-1 6/6, leaks 0, gate blocks/allows, spans 5/5, purge probes)",
+           "got: " + derived.stdout.strip() + derived.stderr.strip()[:200])
+
+
 def check_harness_201():
     ex = os.path.join(ROOT, "lessons", "2.01", "exercise")
     harness = os.path.join(ex, "embed_harness.py")
@@ -1223,6 +1258,7 @@ def main():
     check_harness_212()
     check_harness_213()
     check_harness_214()
+    check_capstone2()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
