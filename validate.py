@@ -1251,6 +1251,30 @@ def check_harness_302():
     want = "12 8 12 4 4 0 4 4 4 431 47 18\n12 8 5 4 4 0 0 4 1 431 365 19"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.02 shipped memory numbers re-derive (12 tasks, naive 8 wins, tiered 12 wins; short 4/4 both, long naive 0/4 tiered 4/4, recall 4/4 both; naive max prompt 431, tiered 47, 18 compactions; found tiered 5 wins, max prompt 365, 19 compactions)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_303():
+    ex = os.path.join(ROOT, "lessons", "3.03", "exercise")
+    harness = os.path.join(ex, "harness_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.03 harness harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.03 harness harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL baseline-all-factors-succeed" in found.stdout and "FAIL validation-off-mutations-occur" in found.stdout and "PASS recovery-saves-injected-failures" in found.stdout and "PASS checkpoint-survives-crash" in found.stdout and "PASS ablation-evidence-deterministic" in found.stdout, "lessons/3.03 found candidate misses two bars while passing recovery, checkpoint and ablation-evidence, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.03", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_harness as rp\n"
+        "print(rp.fmt(rp.measure(__import__('harness'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "20 20 4 0 4 0 4 0 4 0 20 20 0 4 4 4 47 431 26\n20 18 2 0 4 0 4 0 4 0 18 18 2 4 4 4 47 431 24"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.03 shipped harness numbers re-derive (20 tasks, baseline 20 wins; each factor off drops its class 4 to 0, total 16; control retry 1 vs 3 both 20; mutations 0 on, 4 off; max prompt 47 budgeted, 431 full; found baseline 18 wins, validation 2/4, 2 mutations)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1310,6 +1334,7 @@ def main():
     check_capstone2()
     check_harness_301()
     check_harness_302()
+    check_harness_303()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
