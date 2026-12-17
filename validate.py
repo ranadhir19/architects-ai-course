@@ -1227,6 +1227,31 @@ def check_harness_301():
     want = "12 8 4 4 4 4 0 0 0 77 12\n12 4 12 4 4 0 4 0 4 54 20"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.01 shipped pattern numbers re-derive (12 tasks, ReAct 8 wins at 77 calls, plan 4 wins at 12 calls; stable 4/4 both, volatile ReAct 4/4 plan 0/4, trap 0/4 both; found plan-hybrid 12 wins at 20 calls)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_302():
+    ex = os.path.join(ROOT, "lessons", "3.02", "exercise")
+    harness = os.path.join(ex, "memory_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.02 memory harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.02 memory harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL long-tiered-survives" in found.stdout and "FAIL recall-pinned-survives" in found.stdout and "FAIL memory-evidence-deterministic" in found.stdout and "PASS short-both-succeed" in found.stdout and "PASS budget-bounded" in found.stdout, "lessons/3.02 found candidate misses three bars while passing short-both-succeed and budget-bounded, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.02", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_memory as rp\n"
+        "print(rp.fmt(rp.measure(__import__('memory'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "12 8 12 4 4 0 4 4 4 431 47 18\n12 8 5 4 4 0 0 4 1 431 365 19"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.02 shipped memory numbers re-derive (12 tasks, naive 8 wins, tiered 12 wins; short 4/4 both, long naive 0/4 tiered 4/4, recall 4/4 both; naive max prompt 431, tiered 47, 18 compactions; found tiered 5 wins, max prompt 365, 19 compactions)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1284,6 +1309,7 @@ def main():
     check_harness_214()
     check_capstone2()
     check_harness_301()
+    check_harness_302()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
