@@ -1275,6 +1275,30 @@ def check_harness_303():
     want = "20 20 4 0 4 0 4 0 4 0 20 20 0 4 4 4 47 431 26\n20 18 2 0 4 0 4 0 4 0 18 18 2 4 4 4 47 431 24"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.03 shipped harness numbers re-derive (20 tasks, baseline 20 wins; each factor off drops its class 4 to 0, total 16; control retry 1 vs 3 both 20; mutations 0 on, 4 off; max prompt 47 budgeted, 431 full; found baseline 18 wins, validation 2/4, 2 mutations)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_304():
+    ex = os.path.join(ROOT, "lessons", "3.04", "exercise")
+    harness = os.path.join(ex, "mcp_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.04 mcp harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.04 mcp harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL zero-mutations-from-invalid" in found.stdout and "FAIL valid-workflow-succeeds" in found.stdout and "PASS discovery-and-schema-strict" in found.stdout and "PASS protocol-errors-clean" in found.stdout and "PASS audit-evidence-deterministic" in found.stdout, "lessons/3.04 found candidate misses two bars while passing discovery, protocol-errors and audit-evidence, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.04", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_audit as rp\n"
+        "print(rp.fmt(rp.measure(__import__('mcp_server'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "4 8 8 14 14 0 2 3 1 24\n4 8 8 14 10 4 2 6 0 24"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.04 shipped mcp numbers re-derive (4 tools, valid workflow 8 of 8, adversarial pack 14 rejected 14 with 0 mutations, 2 threads, 3 messages, t1 closed, 24 audit entries; found rejects 10, 4 mutations, 6 messages, t1 not closed)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1335,6 +1359,7 @@ def main():
     check_harness_301()
     check_harness_302()
     check_harness_303()
+    check_harness_304()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
