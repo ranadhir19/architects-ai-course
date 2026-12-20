@@ -1299,6 +1299,30 @@ def check_harness_304():
     want = "4 8 8 14 14 0 2 3 1 24\n4 8 8 14 10 4 2 6 0 24"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.04 shipped mcp numbers re-derive (4 tools, valid workflow 8 of 8, adversarial pack 14 rejected 14 with 0 mutations, 2 threads, 3 messages, t1 closed, 24 audit entries; found rejects 10, 4 mutations, 6 messages, t1 not closed)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_305():
+    ex = os.path.join(ROOT, "lessons", "3.05", "exercise")
+    harness = os.path.join(ex, "coordination_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.05 coordination harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.05 coordination harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL multi-beats-baseline-on-multisource" in found.stdout and "FAIL shared-state-contract-clean" in found.stdout and "PASS single-source-parity" in found.stdout and "PASS coordination-overhead-measured" in found.stdout and "PASS coordination-evidence-deterministic" in found.stdout, "lessons/3.05 found candidate misses two bars while passing single-source-parity, overhead-measured and evidence-deterministic, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.05", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.measure(__import__('coordination'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "12 6 6 6 3 6 6 12 45 33 541 1335 794 120 180 0\n12 6 6 6 3 6 0 12 45 33 541 1296 755 120 180 30"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.05 shipped coordination numbers re-derive (12 questions, baseline single 6 of 6 and multi 3 of 6, coordinated 6 of 6 both; 12 vs 45 calls, 541 vs 1335 tokens, overhead 794, time 120 vs 180, 0 violations; found multi 0 of 6, 30 violations)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1360,6 +1384,7 @@ def main():
     check_harness_302()
     check_harness_303()
     check_harness_304()
+    check_harness_305()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

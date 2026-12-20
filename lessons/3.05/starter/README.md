@@ -1,0 +1,3 @@
+# Lesson 3.05 starter
+
+Implement the four contracts in coordination.py: plan_sources (the supervisor's plan — the sources the question records as needed, in suite order), specialist_search (one specialist's MCP-style lookup in its own source only, returning the (fact, chunk text) entry or None), SharedState.write_finding (one findings slot per source; a repeat write to a slot counts one contract violation) and run_coordinated (plan call, one specialist call per planned source, contract validated before the merge, merge call; token and time-unit accounting exactly as the given baseline counts them, specialists paid in parallel). The sources, the question suite, the baseline system, the contract class, the cost model and the metrics are given.
