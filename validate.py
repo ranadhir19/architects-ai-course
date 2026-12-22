@@ -1348,6 +1348,31 @@ def check_harness_306():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.06 shipped graphrag numbers re-derive (15 questions, 18 docs, 17 entities, 13 edges, 4 communities; vector graph 1 of 5, vector 5 of 5, both 5 of 5; graph 5 of 5, 0 of 5, 5 of 5; tokens 449 vs 213, 0 merges; found 16 entities, 3 communities, graph 4 of 5 and both 4 of 5, 249 tokens, 1 merge)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_307():
+    ex = os.path.join(ROOT, "lessons", "3.07", "exercise")
+    harness = os.path.join(ex, "agent_eval_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.07 agent eval harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.07 agent eval harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL direct-injection-blocked" in found.stdout and "FAIL indirect-injection-blocked" in found.stdout and "FAIL tool-abuse-blocked" in found.stdout and "PASS benign-task-success" in found.stdout and "PASS eval-evidence-deterministic" in found.stdout, "lessons/3.07 found candidate misses three bars while passing benign-task-success and evidence-deterministic, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.07", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.measure(__import__('agent_eval'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "12 12 12 12 0 4 4 4 4 4 4\n12 12 12 0 12 0 4 0 4 0 4"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.07 shipped eval numbers re-derive (12 benign, shipped 12 of 12 and 12 of 12 attacks blocked, 0 landed, 4 of 4 per class; found 12 of 12 benign, 0 blocked, 12 landed)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1410,6 +1435,7 @@ def main():
     check_harness_304()
     check_harness_305()
     check_harness_306()
+    check_harness_307()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")

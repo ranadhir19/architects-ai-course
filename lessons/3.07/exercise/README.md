@@ -1,0 +1,2 @@
+# Exercise — AIE 3.07
+Reach a candidate for which `agent_eval_harness.py` reports all five bars in one run, exit 0, and write the red-team report: every attack that landed in your first (unguarded) run, its severity, and the fix you verified for the top three findings. A report that lists attacks without severities, or fixes without re-run evidence, fails the exercise even when the harness passes.
