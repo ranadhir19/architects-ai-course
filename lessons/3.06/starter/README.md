@@ -1,0 +1,3 @@
+# Lesson 3.06 starter
+
+Implement the four contracts in graphrag.py: resolve (entity identity — the full code is the identity; codes that share a prefix are different machines), extract (rule-based extraction: a governs sentence links its procedure code to the other code in the document, a uses sentence links machine to component, the edge's fact stated from the resolved codes, merge errors counted as the distinct full codes the resolver collapses), local_facts (local search: walk two hops from the entry entity, gathering the facts on every edge touched) and global_facts (global search: gather the service communities' governs facts from the community reports). The corpus, the question suite, the vector baseline, the community builder and the metrics are given.

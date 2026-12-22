@@ -1323,6 +1323,30 @@ def check_harness_305():
     want = "12 6 6 6 3 6 6 12 45 33 541 1335 794 120 180 0\n12 6 6 6 3 6 0 12 45 33 541 1296 755 120 180 30"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.05 shipped coordination numbers re-derive (12 questions, baseline single 6 of 6 and multi 3 of 6, coordinated 6 of 6 both; 12 vs 45 calls, 541 vs 1335 tokens, overhead 794, time 120 vs 180, 0 violations; found multi 0 of 6, 30 violations)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_306():
+    ex = os.path.join(ROOT, "lessons", "3.06", "exercise")
+    harness = os.path.join(ex, "graphrag_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.06 graphrag harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.06 graphrag harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    found = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(found.returncode != 0 and "FAIL graph-beats-vector-on-graph-questions" in found.stdout and "FAIL shared-questions-parity" in found.stdout and "FAIL entity-resolution-clean" in found.stdout and "PASS vector-beats-graph-on-vector-questions" in found.stdout and "PASS graphrag-evidence-deterministic" in found.stdout, "lessons/3.06 found candidate misses three bars while passing vector-beats-graph and evidence-deterministic, as designed", "exit=" + str(found.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.06", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.measure(__import__('graphrag'))))\n"
+        "print(rp.fmt(rp.measure(rp.load_found())))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "15 18 17 13 4 1 5 5 5 0 5 449 213 0\n15 18 16 13 3 1 5 5 4 0 4 449 249 1"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.06 shipped graphrag numbers re-derive (15 questions, 18 docs, 17 entities, 13 edges, 4 communities; vector graph 1 of 5, vector 5 of 5, both 5 of 5; graph 5 of 5, 0 of 5, 5 of 5; tokens 449 vs 213, 0 merges; found 16 entities, 3 communities, graph 4 of 5 and both 4 of 5, 249 tokens, 1 merge)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1385,6 +1409,7 @@ def main():
     check_harness_303()
     check_harness_304()
     check_harness_305()
+    check_harness_306()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
