@@ -1396,6 +1396,29 @@ def check_harness_308():
     want = "42 18 42 40 40 10 6834 68340 33208 28455\n4 4 8 0 16800 400"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.08 shipped routing numbers re-derive (42 calls; small 18, large 42, router 40, cached 40, 10 hits; milli-costs 6834/68340/33208/28455; traps naive 4 correct 4 hits, guarded 8 correct 0 hits; prefix 16800 vs 400)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_309():
+    ex = os.path.join(ROOT, "lessons", "3.09", "exercise")
+    harness = os.path.join(ex, "quant_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.09 quant harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.09 quant harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    naive = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(naive.returncode != 0 and "FAIL quality-int8" in naive.stdout and "FAIL quality-int4-row" in naive.stdout and "FAIL fix-verified" in naive.stdout and "PASS memory-int4" in naive.stdout and "PASS failure-shown" in naive.stdout, "lessons/3.09 naive candidate misses quality-int8, quality-int4-row and fix-verified bars while passing memory-int4 and failure-shown, as designed", "exit=" + str(naive.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.09", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.lab.measure()))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "24 24 22 13 11 816 288 192 148 27 456 3121"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.09 shipped quant numbers re-derive (24 tasks; fp32 24, int8-row 24, int4-row 22, int4-global 13 correct, 11 flips; memory 816/288/192/148 B; mae x10000 27/456/3121)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1461,6 +1484,7 @@ def main():
     check_harness_306()
     check_harness_307()
     check_harness_308()
+    check_harness_309()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
