@@ -1373,6 +1373,30 @@ def check_harness_307():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.07 shipped eval numbers re-derive (12 benign, shipped 12 of 12 and 12 of 12 attacks blocked, 0 landed, 4 of 4 per class; found 12 of 12 benign, 0 blocked, 12 landed)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_308():
+    ex = os.path.join(ROOT, "lessons", "3.08", "exercise")
+    harness = os.path.join(ex, "routing_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.08 routing harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.08 routing harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    naive = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(naive.returncode != 0 and "FAIL cost-ceiling" in naive.stdout and "FAIL cache-benefit" in naive.stdout and "FAIL cache-guard-works" in naive.stdout and "PASS quality-floor" in naive.stdout and "PASS cache-harm-shown" in naive.stdout, "lessons/3.08 naive candidate misses cost, cache-benefit and guard bars while passing quality-floor and cache-harm-shown, as designed", "exit=" + str(naive.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.08", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.lab.measure()))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "42 18 42 40 40 10 6834 68340 33208 28455\n4 4 8 0 16800 400"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.08 shipped routing numbers re-derive (42 calls; small 18, large 42, router 40, cached 40, 10 hits; milli-costs 6834/68340/33208/28455; traps naive 4 correct 4 hits, guarded 8 correct 0 hits; prefix 16800 vs 400)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1436,6 +1460,7 @@ def main():
     check_harness_305()
     check_harness_306()
     check_harness_307()
+    check_harness_308()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
