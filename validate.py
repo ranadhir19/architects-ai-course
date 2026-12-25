@@ -1419,6 +1419,29 @@ def check_harness_309():
     want = "24 24 22 13 11 816 288 192 148 27 456 3121"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.09 shipped quant numbers re-derive (24 tasks; fp32 24, int8-row 24, int4-row 22, int4-global 13 correct, 11 flips; memory 816/288/192/148 B; mae x10000 27/456/3121)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_310():
+    ex = os.path.join(ROOT, "lessons", "3.10", "exercise")
+    harness = os.path.join(ex, "serving_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.10 serving harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.10 serving harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    naive = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(naive.returncode != 0 and "FAIL throughput-gain" in naive.stdout and "FAIL p95-cut" in naive.stdout and "FAIL paging-waste" in naive.stdout and "FAIL failure-shown" in naive.stdout and "FAIL tuned-bound" in naive.stdout, "lessons/3.10 naive candidate misses all five bars, as designed", "exit=" + str(naive.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.10", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.lab.measure()))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "643 643 473 448 860 1234 484 303 1032 123 233 4648 1528 24 8"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.10 shipped serving numbers re-derive (makespans 643/643/473/448; throughput x100 860/1234; p95 484/303; reservation waste x10000 1032/123; frag 233; idle 4648/1528; sweep best 24 seqs block 8)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1485,6 +1508,7 @@ def main():
     check_harness_307()
     check_harness_308()
     check_harness_309()
+    check_harness_310()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
