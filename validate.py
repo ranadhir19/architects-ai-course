@@ -1442,6 +1442,29 @@ def check_harness_310():
     want = "643 643 473 448 860 1234 484 303 1032 123 233 4648 1528 24 8"
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.10 shipped serving numbers re-derive (makespans 643/643/473/448; throughput x100 860/1234; p95 484/303; reservation waste x10000 1032/123; frag 233; idle 4648/1528; sweep best 24 seqs block 8)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
+def check_harness_311():
+    ex = os.path.join(ROOT, "lessons", "3.11", "exercise")
+    harness = os.path.join(ex, "lora_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.11 lora harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.11 lora harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    naive = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(naive.returncode != 0 and "FAIL lora-gain" in naive.stdout and "FAIL fix-verified" in naive.stdout and "FAIL param-efficiency" in naive.stdout and "FAIL qlora-parity" in naive.stdout and "PASS rank-failure" in naive.stdout, "lessons/3.11 naive candidate misses lora-gain, fix-verified, param-efficiency and qlora-parity bars while showing the rank-failure bar, as designed", "exit=" + str(naive.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.11", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.lab.measure()))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "3417 4917 4417 5833 7667 8333 3333 8333 8083 240 144 1536 1056 2417 2083"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.11 shipped lora numbers re-derive (acc x10000: base 3417, prompting 4917, lora 4417/5833/7667/8333, quant-base 3333, qlora-8 8333, ceiling 8083; trainable-8 240 of 144 total; memory 1536 vs 1056 B; probe 2417 vs 2083)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
 
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
@@ -1509,6 +1532,7 @@ def main():
     check_harness_308()
     check_harness_309()
     check_harness_310()
+    check_harness_311()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
