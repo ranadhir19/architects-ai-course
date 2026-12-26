@@ -1466,6 +1466,30 @@ def check_harness_311():
     report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.11 shipped lora numbers re-derive (acc x10000: base 3417, prompting 4917, lora 4417/5833/7667/8333, quant-base 3333, qlora-8 8333, ceiling 8083; trainable-8 240 of 144 total; memory 1536 vs 1056 B; probe 2417 vs 2083)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
 
 
+def check_harness_312():
+    ex = os.path.join(ROOT, "lessons", "3.12", "exercise")
+    harness = os.path.join(ex, "preference_harness.py")
+    if not os.path.isfile(harness):
+        report(False, "lesson 3.12 preference harness", "missing: " + harness)
+        return
+    sol_cand = os.path.join(ex, "solution", "candidate.py")
+    result = subprocess.run([sys.executable, harness, "--candidate", sol_cand], capture_output=True, text=True, timeout=900)
+    report(result.returncode == 0, "lessons/3.12 preference harness (exercise solution candidate)", "exit=" + str(result.returncode))
+    if result.returncode != 0:
+        print(result.stdout); print(result.stderr, file=sys.stderr)
+    naive = subprocess.run([sys.executable, harness], capture_output=True, text=True, timeout=900)
+    report(naive.returncode != 0 and "FAIL rm-learns" in naive.stdout and "FAIL dpo-gain" in naive.stdout and "FAIL beta-window" in naive.stdout and "FAIL overopt-shown" in naive.stdout and "FAIL mitigation-works" in naive.stdout, "lessons/3.12 naive candidate misses all five bars, as designed", "exit=" + str(naive.returncode))
+    sol = os.path.join(ROOT, "lessons", "3.12", "solution")
+    code = (
+        "import sys; sys.path.insert(0, " + repr(sol) + ")\n"
+        "import run_lab as rp\n"
+        "print(rp.fmt(rp.lab.measure()))\n"
+    )
+    derived = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900)
+    want = "5975 7350 6925 7150 6950 7375 7125 8600 8625 515 576 -56 2002"
+    report(derived.returncode == 0 and derived.stdout.strip() == want, "lessons/3.12 shipped preference numbers re-derive (acc x10000: base 5975, rm 7350, dpo 6925/7150/6950, rlhf-peak 7375, rlhf-late 7125, mitigated 8600, ceiling 8625; lengths x1000 peak 515, late 576, mitigated -56; rm length weight x1000 2002)", "got: " + derived.stdout.strip() + derived.stderr.strip()[:300])
+
+
 def check_lesson_structure():
     lessons_dir = os.path.join(ROOT, "lessons")
     lesson_folders = []
@@ -1533,6 +1557,7 @@ def main():
     check_harness_309()
     check_harness_310()
     check_harness_311()
+    check_harness_312()
     check_lesson_structure()
     if FAILURES:
         print("OVERALL: FAIL (" + str(len(FAILURES)) + " check(s) failed)")
